@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego del Infiltrado</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .card { -webkit-tap-highlight-color: transparent; }
+        #word-display { color: transparent; transition: color 0.3s ease-in-out; }
+        #word-card.is-revealed #word-display { color: #67e8f9; }
+        #word-overlay { transition: opacity 0.4s ease-in-out; opacity: 1; }
+        #word-card.is-revealed #word-overlay { opacity: 0; pointer-events: none; }
+        input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+    <div id="app-container" class="w-full max-w-md mx-auto text-center">
+        <!-- Pantalla de Inicio -->
+        <div id="start-screen">
+            <h1 class="text-5xl font-bold text-cyan-400 mb-4">El Infiltrado</h1>
+            <p class="text-gray-300 mb-6 text-lg">Un jugador tendrá una palabra diferente. ¡Descubrid quién es!</p>
+            <div class="mb-8">
+                <label for="player-count" class="block text-gray-300 text-lg mb-2 font-semibold">Número de Jugadores:</label>
+                <input type="number" id="player-count" value="7" min="3" max="20" class="w-40 bg-gray-700 text-white text-center text-2xl p-2 rounded-lg border-2 border-gray-600 focus:border-cyan-500 focus:ring-cyan-500 transition">
+            </div>
+            <button id="start-game-btn" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-4 px-6 rounded-lg text-2xl shadow-lg shadow-cyan-500/30 transition-transform transform hover:scale-105">
+                Iniciar Juego
+            </button>
+        </div>
+        <!-- Pantalla de Juego -->
+        <div id="game-screen" class="hidden">
+            <h2 id="player-turn" class="text-3xl font-semibold text-gray-200 mb-6"></h2>
+            <div id="word-card" class="card relative w-full h-64 rounded-xl bg-gray-800 shadow-2xl flex items-center justify-center overflow-hidden p-4">
+                <div id="player-turn-view" class="w-full h-full flex items-center justify-center cursor-pointer">
+                    <div id="word-display" class="text-5xl font-bold text-center"></div>
+                    <div id="word-overlay" class="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-gray-800/80 p-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-gray-500 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                        <p class="text-xl font-semibold text-gray-400">Toca para revelar</p>
+                        <p class="text-sm text-gray-500 mt-1">Pasa el móvil al jugador actual</p>
+                    </div>
+                </div>
+                <div id="final-screen-view" class="hidden w-full h-full flex flex-col items-center justify-center text-center"></div>
+            </div>
+            <div id="controls" class="mt-8">
+                <div id="nav-controls" class="flex justify-between items-center">
+                    <button id="prev-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold p-4 rounded-full transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <button id="next-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold p-4 rounded-full transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l-7 7 7 7" /></svg>
+                    </button>
+                </div>
+                <div id="accusation-controls" class="hidden w-full space-y-4">
+                    <div class="flex items-center justify-center space-x-3">
+                        <label for="guess-input" class="text-lg">Acusamos al jugador:</label>
+                        <input type="number" id="guess-input" min="1" class="w-20 bg-gray-700 text-white text-center text-xl p-2 rounded-lg border-2 border-gray-600 focus:border-cyan-500 focus:ring-cyan-500 transition">
+                    </div>
+                    <button id="accuse-btn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg text-xl shadow-lg shadow-red-500/30 transition-transform transform hover:scale-105">¡ACUSAR!</button>
+                </div>
+                <button id="restart-btn" class="text-cyan-400 hover:text-cyan-300 transition mt-6">Reiniciar Juego</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const wordPairs = [
+            ["Sol", "Luna"],
+            ["Perro", "Gato"],
+            ["Café", "Té"],
+            ["BDSM", "Montar un mueble de IKEA"],
+            ["Chemsex", "Drogas"],
+            ["Cruising", "Parque"],
+            ["Grindr", "Tinder"],
+            ["Poliamor", "Monogamia"],
+            ["ASMR", "Ruido blanco"],
+            ["Cuckold", "Celos"],
+            ["Yaoi", "Yuri"],
+            ["Hentai", "Anime"],
+            ["Tentacle porn", "Ciencia ficción"],
+            ["Ahegao", "Expresión"],
+            ["NTR", "Lealtad"],
+            ["Gore", "Violencia"],
+            ["Footjob", "Masaje"],
+            ["Vorarefilia", "Canibalismo"],
+            ["Agorafilia", "Exhibicionismo"],
+            ["Dendrofilia", "Naturaleza"],
+            ["Coprofilia", "Higiene"],
+            ["Urofilia", "Lluvia"],
+            ["Necrofilia", "Cementerio"],
+            ["Somnofilia", "Sueño"],
+            ["Infantilismo", "Juego"],
+            ["Formicofilia", "Hormigas"],
+            ["Gerontofilia", "Abuelos"],
+            ["Emetofilia", "Náuseas"],
+            ["Salirofilia", "Suciedad"],
+            ["Mucofilia", "Resfriado"],
+            ["Tripofobia", "Agujeros"],
+            ["Canibalismo", "Carne"],
+            ["Exhibicionismo", "Privacidad"],
+            ["Voyeurismo", "Curiosidad"],
+            ["Ghosting", "Despedida"],
+            ["Stalkear", "Seguir"],
+            ["Booty call", "Cita"],
+            ["Friendzone", "Amistad"],
+            ["Swinger", "Fiesta"],
+            ["Sugar Daddy", "Patrocinador"]
+        ];
+
+        const definitions = {
+            "BDSM": "Bondage, Disciplina, Dominación, Sumisión, Sadismo y Masoquismo.",
+            "Chemsex": "Práctica de tener relaciones sexuales bajo la influencia de drogas.",
+            "Cruising": "Buscar encuentros sexuales en lugares públicos.",
+            "Grindr": "Aplicación de citas para hombres homosexuales.",
+            "Poliamor": "Práctica de tener relaciones amorosas con múltiples personas consentingemente.",
+            "ASMR": "Respuesta Sensorial Meridiana Autónoma, sensación placentera en respuesta a estímulos específicos.",
+            "Cuckold": "Persona que disfruta viendo a su pareja tener relaciones con otros.",
+            "Yaoi": "Género de manga y anime que muestra relaciones románticas entre hombres.",
+            "Yuri": "Género de manga y anime que muestra relaciones románticas entre mujeres.",
+            "Hentai": "Anime o manga con contenido sexual explícito.",
+            "Tentacle porn": "Subgénero del hentai que involucra tentáculos.",
+            "Ahegao": "Expresión facial exagerada de placer en el manga y anime.",
+            "NTR": "Abreviatura de 'Netorare', género que involucra infidelidad.",
+            "Gore": "Contenido que muestra violencia extrema y sangrienta.",
+            "Footjob": "Acto sexual que involucra los pies.",
+            "Vorarefilia": "Fantasía sexual que involucra ser comido o comer a otros.",
+            "Agorafilia": "Atracción por tener sexo en lugares públicos.",
+            "Dendrofilia": "Atracción sexual por los árboles.",
+            "Coprofilia": "Atracción por las heces.",
+            "Urofilia": "Atracción por la orina.",
+            "Necrofilia": "Atracción por los cadáveres.",
+            "Somnofilia": "Atracción por personas dormidas.",
+            "Infantilismo": "Deseo de ser tratado como un bebé.",
+            "Formicofilia": "Atracción por insectos en el cuerpo.",
+            "Gerontofilia": "Atracción por personas mayores.",
+            "Emetofilia": "Atracción por el vómito.",
+            "Salirofilia": "Atracción por ensuciar o ser ensuciado.",
+            "Mucofilia": "Atracción por el moco.",
+            "Tripofobia": "Miedo a los patrones de agujeros pequeños.",
+            "Canibalismo": "Acto de comer carne humana.",
+            "Exhibicionismo": "Placer por mostrar los genitales en público.",
+            "Voyeurismo": "Placer por observar a otros en situaciones íntimas.",
+            "Ghosting": "Desaparecer y cortar contacto con alguien sin explicación.",
+            "Stalkear": "Espiar a alguien en redes sociales.",
+            "Booty call": "L Llamada para un encuentro sexual casual.",
+            "Friendzone": "Situación en la que una persona quiere una relación romántica pero la otra solo quiere amistad.",
+            "Swinger": "Persona que practica el intercambio de parejas.",
+            "Sugar Daddy": "Hombre mayor que mantiene económicamente a una persona más joven a cambio de compañía."
+        };
+
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const playerCountInput = document.getElementById('player-count');
+        const playerTurnEl = document.getElementById('player-turn');
+        const wordCard = document.getElementById('word-card');
+        const playerTurnView = document.getElementById('player-turn-view');
+        const finalScreenView = document.getElementById('final-screen-view');
+        const wordDisplayEl = document.getElementById('word-display');
+        const navControls = document.getElementById('nav-controls');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const accusationControls = document.getElementById('accusation-controls');
+        const guessInput = document.getElementById('guess-input');
+        const accuseBtn = document.getElementById('accuse-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        let currentPlayer = 1;
+        let totalPlayers = 7;
+        let gameWords = [];
+        let infiltratorPlayer = 0;
+        let commonWord = '';
+        let infiltratorWord = '';
+        let lives = 0;
+
+        const toggleReveal = () => wordCard.classList.toggle('is-revealed');
+
+        function setupGame() {
+            totalPlayers = parseInt(playerCountInput.value, 10);
+            if (isNaN(totalPlayers) || totalPlayers < 3 || totalPlayers > 20) {
+                totalPlayers = 7;
+                playerCountInput.value = 7;
+            }
+            guessInput.max = totalPlayers;
+            lives = Math.floor((totalPlayers - 1) * 0.3) + 1;
+
+            const pairIndex = Math.floor(Math.random() * wordPairs.length);
+            const selectedPair = wordPairs[pairIndex];
+            commonWord = Math.random() < 0.5 ? selectedPair[0] : selectedPair[1];
+            infiltratorWord = selectedPair.find(w => w !== commonWord);
+            infiltratorPlayer = Math.floor(Math.random() * totalPlayers) + 1;
+
+            gameWords = [];
+            for (let i = 1; i <= totalPlayers; i++) {
+                gameWords.push(i === infiltratorPlayer ? infiltratorWord : commonWord);
+            }
+            currentPlayer = 1;
+            updateUIForPassing();
+        }
+
+        function updateUIForPassing() {
+            wordCard.classList.remove('is-revealed');
+            setTimeout(() => {
+                playerTurnEl.textContent = `Turno del Jugador ${currentPlayer}`;
+                wordDisplayEl.innerHTML = '';
+                const wordSpan = document.createElement('span');
+                wordSpan.textContent = gameWords[currentPlayer - 1];
+                wordDisplayEl.appendChild(wordSpan);
+
+                if (definitions[gameWords[currentPlayer - 1]]) {
+                    const infoBtn = document.createElement('button');
+                    infoBtn.textContent = 'ℹ️';
+                    infoBtn.classList.add('ml-2', 'text-cyan-400');
+                    const definitionP = document.createElement('p');
+                    definitionP.textContent = definitions[gameWords[currentPlayer - 1]];
+                    definitionP.classList.add('hidden', 'text-sm', 'text-gray-400', 'mt-2');
+                    infoBtn.addEventListener('click', () => {
+                        definitionP.classList.toggle('hidden');
+                    });
+                    wordDisplayEl.appendChild(infoBtn);
+                    wordDisplayEl.appendChild(definitionP);
+                }
+            }, 300);
+
+            playerTurnView.classList.remove('hidden');
+            finalScreenView.classList.add('hidden');
+            accusationControls.classList.add('hidden');
+            navControls.classList.remove('hidden');
+
+            wordCard.style.cursor = 'pointer';
+            wordCard.addEventListener('click', toggleReveal, { once: true });
+            prevBtn.disabled = currentPlayer === 1;
+            nextBtn.disabled = false;
+        }
+
+        function showAccusationScreen(message = "¡A debatir!") {
+            playerTurnEl.textContent = message;
+            playerTurnView.classList.add('hidden');
+            finalScreenView.classList.remove('hidden');
+            navControls.classList.add('hidden');
+            accusationControls.classList.remove('hidden');
+            finalScreenView.innerHTML = `<div class="text-2xl font-bold">Os quedan <span class="text-green-400">${lives}</span> vidas</div><div class="text-lg mt-2 text-gray-400">¿Quién es el infiltrado?</div>`;
+            wordCard.removeEventListener('click', toggleReveal);
+            wordCard.style.cursor = 'default';
+        }
+
+        function handleAccusation() {
+            const guess = parseInt(guessInput.value, 10);
+            if (isNaN(guess) || guess < 1 || guess > totalPlayers) {
+                finalScreenView.innerHTML += `<p class="text-red-500 mt-2">Introduce un número de jugador válido.</p>`;
+                return;
+            }
+            if (guess === infiltratorPlayer) {
+                showFinalScreen(true);
+            } else {
+                lives--;
+                if (lives <= 0) {
+                    showFinalScreen(false);
+                } else {
+                    guessInput.value = '';
+                    showAccusationScreen("¡Habéis fallado! Seguid debatiendo...");
+                }
+            }
+        }
+
+        function showFinalScreen(civiliansWin) {
+            accusationControls.classList.add('hidden');
+            let resultHTML = '';
+            if (civiliansWin) {
+                playerTurnEl.textContent = "¡HABÉIS ACERTADO!";
+                resultHTML = `<div class="text-3xl font-bold text-green-400">¡Enhorabuena!</div>`;
+            } else {
+                playerTurnEl.textContent = "¡EL INFILTRADO GANA!";
+                resultHTML = `<div class="text-3xl font-bold text-red-500">¡Habéis perdido!</div>`;
+            }
+            resultHTML += `
+                <div class="text-center mt-4">
+                    <h3 class="text-xl text-gray-300">El infiltrado era el</h3>
+                    <p class="text-4xl font-bold text-cyan-400 my-2">Jugador ${infiltratorPlayer}</p>
+                    <div class="text-left w-full max-w-xs mx-auto mt-4 text-lg">
+                        <div><p><span class="font-semibold text-gray-400">Palabra común:</span> ${commonWord}</p></div>
+                        <div class="mt-2"><p><span class="font-semibold text-gray-400">Palabra infiltrado:</span> ${infiltratorWord}</p></div>
+                    </div>
+                </div>`;
+            finalScreenView.innerHTML = resultHTML;
+        }
+
+        startGameBtn.addEventListener('click', () => {
+            startScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            setupGame();
+        });
+        nextBtn.addEventListener('click', () => {
+            if (currentPlayer < totalPlayers) {
+                currentPlayer++;
+                updateUIForPassing();
+            } else {
+                showAccusationScreen();
+            }
+        });
+        prevBtn.addEventListener('click', () => {
+            if (currentPlayer > 1) {
+                currentPlayer--;
+                updateUIForPassing();
+            }
+        });
+        accuseBtn.addEventListener('click', handleAccusation);
+        restartBtn.addEventListener('click', () => {
+            gameScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
